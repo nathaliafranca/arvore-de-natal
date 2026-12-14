@@ -2,7 +2,7 @@
 
 Uma árvore de Natal em 3D feita só de caracteres de texto, que você controla com gestos na frente da webcam.
 
-**[▶️ Abrir a árvore](https://SEU-USUARIO.github.io/arvore-ascii/)** (funciona no computador e no celular)
+**[▶️ Abrir a árvore](https://nathaliafranca.github.io/arvore-de-natal/)** (funciona no computador e no celular)
 
 ## Como funciona a história
 
