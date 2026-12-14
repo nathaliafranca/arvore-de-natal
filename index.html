@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Árvore ASCII ✋🎄</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070c; overflow: hidden;
+    font-family: ui-monospace, Consolas, "Courier New", monospace; color: #cfd8dc; }
+  #tree { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #cam { position: fixed; top: 16px; left: 16px; width: min(300px, 38vw); aspect-ratio: 4 / 3;
+    border-radius: 14px; overflow: hidden; border: 1px solid #ffffff22; background: #000;
+    box-shadow: 0 8px 30px #0008; }
+  #cam video, #cam canvas { position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; transform: scaleX(-1); }
+  #status { position: fixed; top: 16px; right: 16px; font-size: 13px; padding: 6px 10px;
+    border-radius: 8px; background: #ffffff10; }
+  #score { position: fixed; top: 52px; right: 16px; font-size: 12px; opacity: .75; text-align: right; }
+  #hud { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    font-size: 12px; opacity: .6; text-align: center; white-space: nowrap; }
+  .dim { opacity: .6; }
+  #side { position: fixed; left: 16px; top: calc(28px + min(300px, 38vw) * 0.75); width: min(300px, 38vw);
+    font-size: 12px; display: flex; flex-direction: column; gap: 8px; }
+  #gest { padding: 8px 10px; border-radius: 10px; background: #ffffff10; border: 1px solid #ffffff1f; font-size: 13px; }
+  #gest .bar { height: 4px; margin-top: 6px; border-radius: 2px; background: #ffffff1a; overflow: hidden; }
+  #gest .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd36b, #ff6b6b); }
+  #guia { padding: 8px 10px; border-radius: 10px; background: #00000055; line-height: 1.6; opacity: .85; }
+  #guia b { display: inline-block; min-width: 112px; color: #ffe9a8; font-weight: normal; }
+  #guia hr { border: 0; border-top: 1px solid #ffffff1f; margin: 4px 0; }
+  #start { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+    text-align: center; background: #05070cdd; cursor: pointer; }
+  @media (max-width: 760px) {                 /* celular: guia escondido (botão ❔ mostra), botões em linha */
+    #guia, #hud { display: none; }
+    #side { top: calc(24px + 38vw * 0.75); width: calc(100vw - 32px); }
+    #controls { left: 16px; flex-direction: row !important; flex-wrap: wrap; justify-content: flex-end; }
+    #controls button { font-size: 11px !important; padding: 6px 8px !important; }
+    #score { top: 46px; }
+  }
+  #controls { position: fixed; bottom: 14px; right: 16px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+  #controls button { font: inherit; font-size: 13px; color: #e8eef2; background: #ffffff14;
+    border: 1px solid #ffffff2a; border-radius: 10px; padding: 7px 12px; cursor: pointer; }
+  #controls button:hover { background: #ffffff24; }
+  #toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); font-size: 15px;
+    padding: 8px 16px; border-radius: 999px; background: #000a; border: 1px solid #ffffff22;
+    opacity: 0; transition: opacity .3s; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="tree"></canvas>
+<div id="cam"><video id="video" playsinline muted></video><canvas id="overlay"></canvas></div>
+<div id="status">iniciando…</div>
+<div id="score"></div>
+<div id="toast"></div>
+<div id="controls"><button id="btnGuia">❔ gestos</button><button id="btnShow">✨ show (S)</button><button id="btnMusic">🎵 música: desligada (M)</button><button id="btnSnow">❄️ neve: desligada (N)</button><button id="btnMsg">🎄 Feliz Natal (F)</button></div>
+<div id="side">
+  <div id="gest"><span class="dim">✋ mostre a mão pra câmera</span></div>
+  <div id="guia">
+    <div><b>☝️ 1 dedo</b> a árvore nasce</div>
+    <div><b>✌️ 2 dedos</b> enfeites, luzes e estrela</div>
+    <div><b>3️⃣ 3 dedos</b> neve (de novo = para)</div>
+    <div><b>4️⃣ 4 dedos</b> Feliz Natal <span class="dim">(polegar dobrado)</span></div>
+    <div><b>🤙 hang loose</b> chega o duendinho</div>
+    <hr>
+    <div><b>👌 ok</b> abre um presente 🎁</div>
+    <div><b>🤏 pinça</b> + sobe/desce = zoom <span class="dim">(outros dedos dobrados)</span></div>
+    <div><b>👆👍 L</b> liga/desliga música</div>
+    <div><b>🤘 rock</b> chama o Grinch</div>
+    <div><b>👍 joinha</b> show automático</div>
+    <div><b>✊ punho</b> (segura) recomeça</div>
+    <div><b>🖐️ mão aberta</b> gira · balança rápido espanta o Grinch</div>
+    <div><b>🙌 duas mãos</b> esquerda gira · direita faz os gestos</div>
+  </div>
+</div>
+<div id="hud">teclado: 1–5 passos · P presente · R recomeça · G Grinch · S show · M música · D duende · + / − / 0 zoom</div>
+<div id="start"><div>
+  <div style="font-size:52px">🎄</div>
+  <div style="font-size:20px;margin:8px 0"><b>clique pra começar</b></div>
+  <div class="dim">o navegador só libera a música depois de um clique<br>daí pra frente é tudo com a mão ✋</div>
+  <div class="dim" style="margin-top:14px;font-size:12px">🔒 a câmera é processada só no seu aparelho: nenhuma imagem é enviada pra lugar nenhum</div>
+</div></div>
+
+<script type="module">
+import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const WASM  = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+
+const $ = s => document.querySelector(s);
+const cvs = $("#tree"), ctx = cvs.getContext("2d");
+const video = $("#video"), ov = $("#overlay"), octx = ov.getContext("2d");
+const statusEl = $("#status");
+const R = Math.random, TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// ---------- grade de caracteres ----------
+let W = 0, H = 0, CW = 8, CH = 12, cols = 0, rows = 0;
+let zbuf, cellP, cellB, sky = [];
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cvs.width = W * dpr; cvs.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  CW = Math.max(5, Math.round(Math.min(W, H * 1.2) / 150));
+  CH = Math.round(CW * 1.55);
+  cols = Math.ceil(W / CW); rows = Math.ceil(H / CH);
+  const n = cols * rows;
+  zbuf = new Float32Array(n); cellP = new Int32Array(n); cellB = new Float32Array(n);
+  ctx.font = `bold ${CH}px ui-monospace, Consolas, monospace`;
+  ctx.textBaseline = "top";
+  sky = Array.from({ length: Math.round(cols * rows / 90) }, () => ({
+    c: (R() * cols) | 0, r: (R() * rows) | 0, ph: R() * TAU, sp: 0.5 + R() * 2,
+    ch: R() < 0.85 ? "." : (R() < 0.5 ? "+" : "*"),
+  }));
+}
+addEventListener("resize", resize);
+resize();
+
+// ---------- a árvore (nuvem de pontos 3D) ----------
+// tipos: 0 folha, 1 enfeite, 2 luz, 3 tronco, 4 chão, 5 presente
+const pts = [];
+const TOP = 2.35, BASE = 0.32, TIERS = 6, MAXR = 1.05;
+const radiusAt = t => { const f = (t * TIERS) % 1; return MAXR * (0.1 + 0.9 * t) * (0.42 + 0.58 * Math.pow(f, 0.8)); };
+const yAt = t => TOP - (TOP - BASE) * t;
+
+function surface(t, a, k = 1) {
+  const r = radiusAt(t) * k;
+  const n = [Math.cos(a), 0.55, Math.sin(a)], l = Math.hypot(...n);
+  return { x: Math.cos(a) * r, y: yAt(t), z: Math.sin(a) * r, nx: n[0] / l, ny: n[1] / l, nz: n[2] / l };
+}
+
+for (let i = 0; i < 15000; i++) {            // folhagem
+  const t = Math.pow(R(), 0.7), a = R() * TAU;
+  const shell = R() < 0.8 ? 0.85 + 0.15 * R() : R() * 0.85;
+  const p = surface(t, a, shell);
+  p.y += (R() - 0.5) * 0.04;
+  // rv = quando aparece (cresce de baixo pra cima) · sv = quando a neve cobre (topo de cada camada primeiro, só a casca de fora)
+  const f = (t * TIERS) % 1;
+  pts.push({ ...p, type: 0, ao: shell, rv: (1 - t) * 0.93 + R() * 0.07, sv: shell > 0.85 ? R() * (0.5 + f) : 9 });
+}
+const ORN = ["#ff3b3b", "#ff3b3b", "#ff3b3b", "#e8263a", "#ffd36b", "#cfe8ff"];
+for (let i = 0; i < 55; i++) {               // enfeites nas pontas dos galhos
+  const k = (R() * TIERS) | 0, t = clamp((k + 0.7 + 0.3 * R()) / TIERS, 0.08, 0.99);
+  pts.push({ ...surface(t, R() * TAU, 1.04), type: 1, col: ORN[(R() * ORN.length) | 0], rv: R() * 0.8 });
+}
+for (let i = 0; i < 180; i++) {              // luzinhas
+  pts.push({ ...surface(0.05 + 0.93 * R(), R() * TAU, 1.02), type: 2, ph: R() * TAU, sp: 1 + R() * 3, rv: R() * 0.9 });
+}
+for (let i = 0; i < 1500; i++) {             // tronco
+  const a = R() * TAU, r = 0.13;
+  pts.push({ x: Math.cos(a) * r, y: R() * (BASE + 0.1), z: Math.sin(a) * r,
+    nx: Math.cos(a), ny: 0, nz: Math.sin(a), type: 3, rv: R() * 0.04 });
+}
+for (let i = 0; i < 3500; i++) {             // chão
+  const r = Math.sqrt(R()) * 2.6, a = R() * TAU;
+  pts.push({ x: Math.cos(a) * r, y: 0, z: Math.sin(a) * r, type: 4,
+    b: (0.25 + 0.55 * (1 - r / 2.6)) * (0.6 + 0.4 * R()), ch: "-=~-"[(R() * 4) | 0],
+    sv: R(), sch: "*:.~"[(R() * 4) | 0] });
+}
+const GIFTS = [ [0.75, 0.55, 0.28, "#d94a4a"], [-0.8, 0.3, 0.22, "#4a8cd9"], [0.15, -0.95, 0.25, "#d9b84a"] ];
+GIFTS.forEach(([gx, gz, s, col], gi) => {   // presentes (cubos), um de cada vez no show
+  for (let i = 0; i < 900; i++) {
+    const f = (R() * 5) | 0, u = (R() - 0.5) * 2 * s, v = (R() - 0.5) * 2 * s;
+    let p;
+    if (f === 0) p = { x: s, y: s + v, z: u, nx: 1, ny: 0, nz: 0 };
+    else if (f === 1) p = { x: -s, y: s + v, z: u, nx: -1, ny: 0, nz: 0 };
+    else if (f === 2) p = { x: u, y: s + v, z: s, nx: 0, ny: 0, nz: 1 };
+    else if (f === 3) p = { x: u, y: s + v, z: -s, nx: 0, ny: 0, nz: -1 };
+    else p = { x: u, y: 2 * s, z: v, nx: 0, ny: 1, nz: 0 };
+    const ribbon = Math.abs(p.x) < s * 0.15 || Math.abs(p.z) < s * 0.15;
+    pts.push({ x: p.x + gx, y: p.y, z: p.z + gz, nx: p.nx, ny: p.ny, nz: p.nz, type: 5,
+      col: ribbon ? "#f2f2f2" : col, rv: 0.1 + gi * 0.3 + R() * 0.08, gi, top: f === 4, sv: R() });
+  }
+});
+
+const RAMP = " .:-=+*#%@";
+const GREEN = Array.from({ length: 16 }, (_, i) => `hsl(${142 - i * 1.5},${40 + i * 2.5}%,${10 + i * 4.3}%)`);
+const BROWN = Array.from({ length: 16 }, (_, i) => `hsl(25,45%,${8 + i * 2.2}%)`);
+const L = (() => { const v = [-0.45, 0.5, -0.75], l = Math.hypot(...v); return v.map(x => x / l); })();
+
+// ---------- estado / controles ----------
+let yaw = 0, yawVel = 0.006, pitch = 0.12, pitchT = 0.12, zoom = 1, zoomT = 1;
+let grow = 0, decor = 0, starPopT = -1e9;    // progresso da história: começa só com o chão e o céu
+let prevPY = null;
+let snow = 0.25, prevHX = null;
+const flakes = [];
+let snowCover = 0;                             // 0 = sem neve acumulada, 1 = tudo branquinho
+const giftState = GIFTS.map(() => ({ t0: 0 })); // t0 > 0 = presente aberto
+const confetti = [];
+const CONF = ["#ff4d6d", "#ffd36b", "#4fd16a", "#5aa9ff", "#ff9ef0", "#ffffff", "#ff8a3d"];
+const SNOWC = Array.from({ length: 16 }, (_, i) => `hsl(210,35%,${40 + i * 3.8}%)`);
+
+// ---------- o Grinch ----------
+const GW = 11, GH = 10;                      // largura/altura do sprite em células
+const G_TOP = [
+  "     .--*  ",
+  "   .'   |  ",
+  "  /_____|  ",
+  " {=======} ",
+];
+const G_FACE = {
+  sneakR: [" ( >   > ) ", " (   __/ ) "],
+  sneakL: [" ( <   < ) ", " ( \\__   ) "],
+  grab:   [" ( ^   ^ ) ", " ( \\___/ ) "],
+  scared: [" ( O   O ) ", " (   o   ) "],
+};
+const G_BOT = [
+  "  \\_____/  ",
+  "  /|   |\\  ",
+  " / |___| \\ ",
+];
+const G_LEGS = ["   /   \\   ", "   |   |   ", "  _|   |_  "];
+
+const grinch = { state: "away", t: performance.now() + 5000, x: -999, top: 0, side: -1, dir: 1, orn: null, scared: 0, stolen: 0 };
+const scoreEl = $("#score");
+const updateScore = () => scoreEl.textContent = `💚 Grinch espantado: ${grinch.scared} · enfeites roubados: ${grinch.stolen}`;
+updateScore();
+
+function scareGrinch() {
+  const g = grinch;
+  if (!["sneak", "grab", "escape"].includes(g.state)) return;
+  if (g.orn) { g.orn.hidden = false; g.orn = null; }   // larga o enfeite, que volta pra árvore
+  g.state = "scared"; g.dir = g.side; g.scared++; updateScore();
+}
+
+function updateGrinch(now, baseX, treeHalfW) {
+  const g = grinch, spriteW = GW * CW, speed = Math.max(1.2, CW * 0.3);
+  if (Math.abs(yawVel) > 0.1) scareGrinch();          // balançou a árvore = susto
+  switch (g.state) {
+    case "away":
+      // de folga no show / sem enfeites, a não ser que tenha sido chamado (t = 0)
+      if (g.t !== 0 && (show.on || decor < 1)) { g.t = Math.max(g.t, now + 8000); break; }
+      if (now > g.t) {
+        g.side = R() < 0.5 ? -1 : 1;
+        g.x = g.side < 0 ? -spriteW : W;
+        g.state = "sneak";
+      }
+      break;
+    case "sneak": {
+      const target = baseX + g.side * treeHalfW - spriteW * 0.5;
+      const diff = target - g.x;
+      g.dir = Math.sign(diff) || 1;
+      if (Math.abs(diff) <= speed) {
+        g.x = target;
+        const free = pts.filter(p => p.type === 1 && !p.hidden);
+        if (free.length) { g.orn = free[(R() * free.length) | 0]; g.orn.hidden = true; }
+        g.state = "grab"; g.t = now + 1600;
+      } else g.x += g.dir * speed;
+      break;
+    }
+    case "grab":
+      if (now > g.t) { g.state = "escape"; g.dir = g.side; }
+      break;
+    case "escape":
+    case "scared":
+      g.x += g.side * speed * (g.state === "scared" ? 3.5 : 1.3);
+      if (g.x < -spriteW - CW || g.x > W + CW) {
+        if (g.state === "escape" && g.orn) {
+          const o = g.orn; g.orn = null; g.stolen++; updateScore();
+          setTimeout(() => o.hidden = false, 30000);  // enfeite volta depois de 30s
+        }
+        g.state = "away"; g.t = now + 7000 + R() * 9000;
+      }
+      break;
+  }
+}
+
+function drawGrinch(now, groundY) {
+  const g = grinch;
+  if (g.state === "away") return;
+  const moving = g.state !== "grab";
+  const face = g.state === "grab" ? G_FACE.grab : g.state === "scared" ? G_FACE.scared
+             : g.dir > 0 ? G_FACE.sneakR : G_FACE.sneakL;
+  const legs = moving ? G_LEGS[((now / 180) | 0) % 2] : G_LEGS[2];
+  const sprite = [...G_TOP, ...face, ...G_BOT, legs];
+  const x0 = Math.round(g.x / CW) * CW;
+  const hop = g.state === "scared" ? -Math.abs(Math.sin(now * 0.02)) * CH : 0;
+  const y0 = Math.round((groundY - (GH - 1) * CH + hop) / CH) * CH;
+  g.top = y0;
+
+  sprite.forEach((line, r) => [...line].forEach((ch, c) => {
+    if (ch === " ") return;
+    const x = x0 + c * CW, y = y0 + r * CH;
+    let col = "#5fbf3a";                                   // pelo verde
+    if (r <= 2) col = ch === "*" ? "#f4f4f4" : "#e03a3a";  // gorro
+    else if (r === 3) col = "#f4f4f4";                     // aba do gorro
+    else if (r === 4 && /[<>^O]/.test(ch)) col = "#ffe14a"; // olhos amarelos
+    ctx.fillStyle = "#05070c"; ctx.fillRect(x, y, CW, CH);   // cobre a árvore atrás
+    ctx.fillStyle = col; ctx.fillText(ch, x, y);
+  }));
+
+  // balão de fala
+  const say = g.state === "grab" ? "hehehe..." : g.state === "scared" ? "!!" : "";
+  if (say) {
+    ctx.fillStyle = g.state === "scared" ? "#ffe14a" : "#9be37a";
+    ctx.fillText(say, x0 + (GW / 2 - say.length / 2) * CW, y0 - CH * 1.3);
+  }
+  // enfeite roubado na mão dele
+  if (g.orn) {
+    const hx = g.dir > 0 ? x0 + GW * CW : x0 - CW;
+    ctx.shadowBlur = CH; ctx.shadowColor = ctx.fillStyle = g.orn.col;
+    ctx.fillText("o", hx, y0 + 7 * CH);
+    ctx.shadowBlur = 0;
+  }
+}
+
+// ---------- toast ----------
+const toastEl = $("#toast");
+let toastTimer = 0;
+function toast(txt) {
+  toastEl.textContent = txt; toastEl.style.opacity = 1;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.style.opacity = 0, 1800);
+}
+
+// ---------- neve: você decide quando neva ----------
+// No console do navegador (F12):
+//   nevar()           liga/desliga
+//   nevar(true/false) liga ou desliga
+//   nevar(0.8)        liga com intensidade de 0 a 1 (1 = nevasca)
+//   nevarEm(10, 20)   começa a nevar daqui a 10s e para depois de 20s
+let snowOn = false, snowBase = 0.35, snowBoostUntil = 0;
+const btnSnow = $("#btnSnow");
+function nevar(on, silencioso = false) {
+  if (typeof on === "number") { snowBase = clamp(on, 0, 1); snowOn = on > 0; }
+  else snowOn = on === undefined ? !snowOn : !!on;
+  btnSnow.textContent = `❄️ neve: ${snowOn ? "ligada" : "desligada"} (N)`;
+  if (!silencioso) toast(snowOn ? "❄️ começou a nevar" : "☁️ parou de nevar");
+}
+function nevarEm(segundos = 0, duracao = 0) {
+  setTimeout(() => {
+    nevar(true);
+    if (duracao > 0) setTimeout(() => nevar(false), duracao * 1000);
+  }, segundos * 1000);
+  toast(`⏳ neve agendada pra daqui a ${segundos}s`);
+}
+
+// ---------- "Feliz Natal" em partículas ----------
+const MSG_IN = 2200, MSG_HOLD = 6500, MSG_OUT = 2500;
+const msg = { parts: [], t0: -1e9, fs: 0, topY: 0, bottomRow: 0, text: "" };
+let starPos = [innerWidth / 2, innerHeight * 0.2];
+
+function felizNatal(texto = "Feliz Natal", subtitulo = "~ boas festas ~") {
+  // desenha o texto num canvas de 1 pixel por célula e vê quais células acendem
+  const off = document.createElement("canvas");
+  off.width = cols; off.height = rows;
+  const o = off.getContext("2d", { willReadFrequently: true });
+  const ratio = CW / CH;                     // células são mais altas que largas
+  let fs = Math.min(cols * 0.9 / (texto.length * 0.55), rows * 0.2 / ratio);
+  const font = s => `bold ${s}px Georgia, "Times New Roman", serif`;
+  o.font = font(fs);
+  const w = o.measureText(texto).width;
+  if (w > cols * 0.92) { fs *= cols * 0.92 / w; o.font = font(fs); }
+  const top = rows * 0.06;
+  o.textAlign = "center"; o.textBaseline = "top";
+  o.scale(1, ratio);
+  o.fillText(texto, cols / 2, top / ratio);
+  const data = o.getImageData(0, 0, cols, rows).data;
+  const on = (c, r) => c >= 0 && r >= 0 && c < cols && r < rows && data[(r * cols + c) * 4 + 3] > 110;
+
+  msg.parts = []; msg.bottomRow = 0;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    if (!on(c, r)) continue;
+    const edge = !on(c - 1, r) || !on(c + 1, r) || !on(c, r - 1) || !on(c, r + 1);
+    const t = c / cols;                      // degradê vermelho → dourado → vermelho
+    const hue = edge ? 45 : (t < 0.5 ? t * 2 * 20 : (1 - t) * 2 * 20) - 5;
+    msg.parts.push({
+      c, r, edge, ph: R() * TAU,
+      x0: starPos[0] + (R() - 0.5) * CW * 6, y0: starPos[1] + (R() - 0.5) * CH * 3,
+      delay: t * 1000 + R() * 350,
+      ch: edge ? "*" : "#@%"[(R() * 3) | 0],
+      col: edge ? `hsl(45,100%,${62 + R() * 12}%)` : `hsl(${hue},85%,${50 + R() * 10}%)`,
+    });
+    msg.bottomRow = Math.max(msg.bottomRow, r);
+  }
+  msg.t0 = performance.now(); msg.fs = fs; msg.topY = top * CH; msg.text = texto; msg.sub = subtitulo;
+  snowBoostUntil = msg.t0 + MSG_IN + MSG_HOLD;
+  toast("🎄 Feliz Natal!");
+}
+
+function drawMsg(now) {
+  if (!msg.parts.length) return;
+  const t = now - msg.t0, outStart = MSG_IN + MSG_HOLD;
+  if (t > outStart + MSG_OUT + 1500) { msg.parts = []; return; }
+
+  // halo suave atrás das letras
+  const halo = clamp((t - 900) / 1200, 0, 1) * clamp(1 - (t - outStart) / 1200, 0, 1);
+  if (halo > 0) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = `bold ${msg.fs * CW}px Georgia, "Times New Roman", serif`;
+    ctx.shadowColor = "rgba(255,190,80,.9)"; ctx.shadowBlur = 45;
+    ctx.fillStyle = `rgba(255,200,100,${0.07 * halo})`;
+    ctx.fillText(msg.text, W / 2, msg.topY);
+    ctx.restore();
+  }
+
+  for (const p of msg.parts) {
+    const k = clamp((t - p.delay) / 1200, 0, 1);
+    if (k <= 0) continue;
+    const e = 1 - Math.pow(1 - k, 3);
+    let x = p.x0 + (p.c * CW - p.x0) * e;
+    let y = p.y0 + (p.r * CH - p.y0) * e - Math.sin(Math.PI * k) * CH * 5;   // voa em arco
+    let a = 1;
+    const tout = t - outStart - p.delay * 0.6;
+    if (tout > 0) {                          // desmancha e cai feito neve
+      x += Math.sin(tout * 0.003 + p.ph) * CW * 1.5;
+      y += tout * tout * 0.00004 * CH;
+      a = 1 - tout / MSG_OUT;
+      if (a <= 0) continue;
+    }
+    const sparkle = k === 1 && tout <= 0 && Math.sin(now * 0.005 + p.ph * 7) > 0.96;
+    ctx.globalAlpha = a;
+    if (sparkle || (p.edge && k < 1)) { ctx.shadowBlur = CH; ctx.shadowColor = "#ffe9a8"; }
+    ctx.fillStyle = sparkle ? "#ffffff" : p.col;
+    ctx.fillText(sparkle ? "+" : p.ch, x, y);
+    ctx.shadowBlur = 0;
+  }
+  ctx.globalAlpha = 1;
+
+  // subtítulo
+  const sub = clamp((t - MSG_IN) / 800, 0, 1) * clamp(1 - (t - outStart) / 800, 0, 1);
+  if (sub > 0 && msg.sub) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.fillStyle = `rgba(190,235,190,${sub})`;
+    ctx.fillText(msg.sub, W / 2, (msg.bottomRow + 2) * CH);
+    ctx.restore();
+  }
+}
+
+window.nevar = nevar; window.nevarEm = nevarEm; window.felizNatal = felizNatal;
+btnSnow.onclick = () => nevar();
+$("#btnMsg").onclick = () => felizNatal();
+addEventListener("keydown", e => {
+  if (e.key === "n" || e.key === "N") nevar();
+  if (e.key === "f" || e.key === "F") felizNatal();
+});
+
+// ---------- zoom ----------
+// No console: zoomPara(2)        aproxima (1 = normal, 0.5 = longe, 3 = bem perto)
+//             zoomPara(0.7, 4)   afasta devagar, em 4 segundos
+let zoomBase = 1, zoomTween = null;
+const easeInOut = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+function zoomPara(valor = 1, segundos = 1.5) {
+  zoomTween = { from: zoomBase, to: clamp(valor, 0.4, 3), t0: performance.now(), dur: Math.max(0.01, segundos) * 1000 };
+}
+function updateZoom(now) {
+  if (!zoomTween) return;
+  const k = clamp((now - zoomTween.t0) / zoomTween.dur, 0, 1);
+  zoomBase = zoomTween.from + (zoomTween.to - zoomTween.from) * easeInOut(k);
+  if (k >= 1) zoomTween = null;
+}
+
+// ---------- música: Jingle Bells (domínio público), sintetizada na hora ----------
+const BEAT = 0.5;                            // 120 bpm
+const C5 = 72, D5 = 74, E5 = 76, F5 = 77, G5 = 79;
+const MEL = [
+  [E5,1],[E5,1],[E5,2], [E5,1],[E5,1],[E5,2], [E5,1],[G5,1],[C5,1.5],[D5,.5], [E5,4],
+  [F5,1],[F5,1],[F5,1.5],[F5,.5], [F5,1],[E5,1],[E5,1],[E5,.5],[E5,.5], [E5,1],[D5,1],[D5,1],[E5,1], [D5,2],[G5,2],
+  [E5,1],[E5,1],[E5,2], [E5,1],[E5,1],[E5,2], [E5,1],[G5,1],[C5,1.5],[D5,.5], [E5,4],
+  [F5,1],[F5,1],[F5,1.5],[F5,.5], [F5,1],[E5,1],[E5,1],[E5,.5],[E5,.5], [G5,1],[G5,1],[F5,1],[D5,1], [C5,4],
+];
+const BASS = [48,48,48,48,53,48,50,55, 48,48,48,48,53,48,55,48];   // uma nota-raiz por compasso
+const SONG = (() => {
+  const ev = []; let b = 0;
+  for (const [m, d] of MEL) { ev.push({ b, kind: "bell", m }); b += d; }
+  BASS.forEach((m, bar) => { ev.push({ b: bar * 4, kind: "bass", m }); ev.push({ b: bar * 4 + 2, kind: "bass", m: m + 7 }); });
+  for (let x = 0; x < b; x += 0.5) ev.push({ b: x, kind: "sleigh", accent: x % 2 === 1 });
+  return ev.sort((a, c) => a.b - c.b);
+})();
+const SONG_LEN = SONG.reduce((s, e) => Math.max(s, e.b), 0) + 1;   // 64 tempos ≈ 32s
+
+let actx = null, master = null, verb = null, noiseBuf = null, sfx = null;
+let musicOn = false, musicTimer = 0, songT0 = 0, songIdx = 0, songLoop = 0;
+const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
+
+function audioInit() {
+  if (actx) { actx.resume(); return; }
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  master = actx.createGain(); master.gain.value = 0;
+  master.connect(actx.destination);
+  sfx = actx.createGain(); sfx.gain.value = 0.45;   // efeitos tocam mesmo com a música desligada
+  sfx.connect(actx.destination);
+  // reverb simples: resposta ao impulso feita de ruído que decai
+  verb = actx.createConvolver();
+  const len = actx.sampleRate * 2.2, ir = actx.createBuffer(2, len, actx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (R() * 2 - 1) * Math.pow(1 - i / len, 3); }
+  verb.buffer = ir;
+  const wet = actx.createGain(); wet.gain.value = 0.3;
+  verb.connect(wet).connect(master);
+  noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.2, actx.sampleRate);
+  const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = R() * 2 - 1;
+}
+function out(node) { node.connect(master); node.connect(verb); }
+
+function bell(m, t, dest) {                  // sininho: fundamental + harmônicos que somem rápido
+  const f = midiHz(m), g = actx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.3, t + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+  if (dest) g.connect(dest); else out(g);
+  [[1, 1], [2.005, 0.35], [3.98, 0.12]].forEach(([mult, amp]) => {
+    const o = actx.createOscillator(), og = actx.createGain();
+    o.type = "sine"; o.frequency.value = f * mult; og.gain.value = amp;
+    o.connect(og).connect(g); o.start(t); o.stop(t + 1.5);
+  });
+}
+function bass(m, t) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = "triangle"; o.frequency.value = midiHz(m);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.22, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + BEAT * 1.9);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + BEAT * 2);
+}
+function sleigh(t, accent) {                 // guizo de trenó: ruído agudo bem curtinho
+  const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+  s.buffer = noiseBuf; f.type = "highpass"; f.frequency.value = 7000;
+  g.gain.setValueAtTime(accent ? 0.09 : 0.045, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+  s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + 0.1);
+}
+function scheduler() {                       // agenda as notas um pouquinho à frente (sem engasgo)
+  const ahead = actx.currentTime + 0.25;
+  for (;;) {
+    const e = SONG[songIdx], t = songT0 + (songLoop * SONG_LEN + e.b) * BEAT;
+    if (t > ahead) break;
+    if (e.kind === "bell") bell(e.m, t); else if (e.kind === "bass") bass(e.m, t); else sleigh(t, e.accent);
+    if (++songIdx >= SONG.length) { songIdx = 0; songLoop++; }
+  }
+}
+function musica(on) {
+  on = on === undefined ? !musicOn : !!on;
+  audioInit();
+  if (on && !musicOn) {
+    songT0 = actx.currentTime + 0.1; songIdx = 0; songLoop = 0;
+    master.gain.cancelScheduledValues(actx.currentTime);
+    master.gain.setValueAtTime(0.55, actx.currentTime);
+    musicTimer = setInterval(scheduler, 50);
+  } else if (!on && musicOn) {
+    clearInterval(musicTimer);
+    master.gain.setTargetAtTime(0, actx.currentTime, 0.15);
+  }
+  musicOn = on;
+  $("#btnMusic").textContent = `🎵 música: ${musicOn ? "ligada" : "desligada"} (M)`;
+}
+
+// ---------- o duendinho ----------
+const ELF = [
+  "     *     ",
+  "    /=\\    ",
+  "   /===\\   ",
+  "  {_____}  ",
+  "  <(o o)>  ",
+  "   ( v )   ",
+  null,                                      // mão acenando (anima)
+  null,                                      // corpo + braços (anima)
+  "    | |    ",
+  "   d   b   ",
+];
+const ELF_WAVE = [["         o ", "  /[#*#]/  "], ["           ", "  /[#*#]_o "]];
+const ELF_SAY = ["oi! eu sou o duendinho!", "Feliz Natal! *", "boas festas pra voce! :)"];
+const elf = { state: "off", x: 0, until: 0, waveT0: 0 };
+const SKIN = "#f2c79b", ELFG = "#3fbf4a";
+function elfColor(r, ch) {
+  if (r === 0) return "#ffd84a";
+  if (r <= 2) return ch === "=" ? "#e03a3a" : ELFG;
+  if (r === 3) return "#f4f4f4";
+  if (r === 4) return ch === "o" ? "#9fdcff" : SKIN;
+  if (r === 5) return ch === "v" ? "#ff8a9a" : SKIN;
+  if (r === 6) return SKIN;
+  if (r === 7) return ch === "*" ? "#ffd84a" : (ch === "[" || ch === "]") ? "#e03a3a" : ch === "o" ? SKIN : ELFG;
+  if (r === 8) return "#f4f4f4";
+  return ELFG;
+}
+function duende(segundos = 12) {
+  elf.state = "enter"; elf.x = W + CW; elf.until = performance.now() + segundos * 1000;
+}
+function drawElf(now, baseX, treeHalfW, groundY) {
+  if (elf.state === "off") return;
+  const spriteW = 11 * CW, speed = Math.max(1.2, CW * 0.3);
+  const home = baseX + treeHalfW * 0.85;
+  const grinchOn = ["sneak", "grab", "escape"].includes(grinch.state);
+  // viu o Grinch? corre atrás dele!
+  if ((elf.state === "wave" || elf.state === "enter" || elf.state === "return") && grinchOn) elf.state = "chase";
+
+  if (elf.state === "enter") {
+    elf.x -= speed;
+    if (elf.x <= home) { elf.x = home; elf.state = "wave"; elf.waveT0 = now; }
+  } else if (elf.state === "wave" && now > elf.until) elf.state = "leave";
+  else if (elf.state === "leave") { elf.x += speed * 1.4; if (elf.x > W + CW) { elf.state = "off"; return; } }
+  else if (elf.state === "chase") {
+    if (!grinchOn) elf.state = "return";
+    else {
+      const dx = grinch.x - elf.x;
+      elf.x += (Math.sign(dx) || 1) * speed * 2.3;
+      if (Math.abs(dx) < CW * 7) {                         // alcançou: Grinch larga o enfeite e foge
+        scareGrinch();
+        elf.state = "cheer"; elf.cheerUntil = now + 2200; elf.until = Math.max(elf.until, now + 6000);
+        plim();
+      }
+    }
+  } else if (elf.state === "cheer") { if (now > elf.cheerUntil) elf.state = "return"; }
+  else if (elf.state === "return") {
+    const dx = home - elf.x;
+    if (Math.abs(dx) <= speed * 1.5) { elf.x = home; elf.state = "wave"; elf.waveT0 = now; }
+    else elf.x += Math.sign(dx) * speed * 1.5;
+  }
+
+  const moving = elf.state !== "wave" && elf.state !== "cheer";
+  const waving = elf.state === "wave" || elf.state === "cheer";
+  const [hand, body] = ELF_WAVE[waving ? ((now / (elf.state === "cheer" ? 120 : 260)) | 0) % 2 : 1];
+  const lines = ELF.map((l, r) => r === 6 ? hand : r === 7 ? body : l);
+  const hop = elf.state === "cheer" ? -Math.abs(Math.sin(now * 0.015)) * CH * 1.4      // pulando de alegria
+            : moving ? -Math.abs(Math.sin(now * (elf.state === "chase" ? 0.025 : 0.012))) * CH * 0.8 : 0;
+  const x0 = Math.round(elf.x / CW) * CW;
+  const y0 = Math.round((groundY - 9 * CH + hop) / CH) * CH;
+  lines.forEach((line, r) => [...line].forEach((ch, c) => {
+    if (ch === " ") return;
+    const x = x0 + c * CW, y = y0 + r * CH;
+    ctx.fillStyle = "#05070c"; ctx.fillRect(x, y, CW, CH);
+    ctx.fillStyle = elfColor(r, ch); ctx.fillText(ch, x, y);
+  }));
+  const say = elf.state === "wave" ? ELF_SAY[(((now - elf.waveT0) / 2600) | 0) % ELF_SAY.length]
+            : elf.state === "chase" ? "ei! devolve isso!!"
+            : elf.state === "cheer" ? "salvei o enfeite! *" : "";
+  if (say) {
+    ctx.save(); ctx.textAlign = "center";
+    ctx.fillStyle = "#ffe9a8"; ctx.shadowBlur = CH * 0.6; ctx.shadowColor = "#ffd36b";
+    ctx.fillText(say, x0 + spriteW / 2, y0 - CH * 1.4);
+    ctx.restore();
+  }
+}
+
+// ---------- a história em passos (cada um é um gesto) ----------
+// 0 recomeçar · 1 árvore nasce · 2 enfeites, luzes, presentes e estrela · 3 neve · 4 Feliz Natal · 5 duendinho
+const anim = { grow: null, decor: null };
+function startAnim(name, dur, delay = 0) { anim[name] = { t0: performance.now() + delay, dur }; }
+function updateAnims(now) {
+  if (anim.grow) {
+    const k = clamp((now - anim.grow.t0) / anim.grow.dur, 0, 1);
+    grow = easeInOut(k); if (k >= 1) anim.grow = null;
+  }
+  if (anim.decor) {
+    const k = clamp((now - anim.decor.t0) / anim.decor.dur, 0, 1);
+    decor = k; if (k >= 1) { anim.decor = null; starPopT = now; }   // estrela acende no fim
+  }
+}
+const growRestante = () => anim.grow ? Math.max(0, anim.grow.t0 + anim.grow.dur - performance.now()) : 0;
+
+function recomecar(silencioso = false) {
+  anim.grow = anim.decor = null; grow = 0; decor = 0; starPopT = -1e9;
+  nevar(false, true); flakes.length = 0; msg.parts = []; elf.state = "off";
+  if (grinch.orn) { grinch.orn.hidden = false; grinch.orn = null; }
+  grinch.state = "away"; grinch.t = 1;
+  snowCover = 0; confetti.length = 0; giftState.forEach(s => s.t0 = 0);
+  zoomPara(0.9, 1.2);
+  if (!silencioso) toast("🌙 noite silenciosa... faça ☝️ pra começar");
+}
+
+// 🎁 abre o próximo presente: a tampa sobe e sai uma chuva de confete
+function abrirPresente() {
+  if (decor < 1) return toast("🎁 os presentes ainda não chegaram (faça ✌️)");
+  const gi = giftState.findIndex(s => !s.t0);
+  if (gi < 0) return toast("🎁 todos os presentes já foram abertos!");
+  const [gx, gz, s] = GIFTS[gi];
+  giftState[gi].t0 = performance.now();
+  for (let i = 0; i < 180; i++) {
+    const a = R() * TAU, sp = 0.01 + R() * 0.035;
+    confetti.push({ x: gx, y: 2 * s, z: gz, vx: Math.cos(a) * sp, vy: 0.04 + R() * 0.06, vz: Math.sin(a) * sp,
+      ch: "*+o~x%"[(R() * 6) | 0], col: CONF[(R() * CONF.length) | 0], life: 1 });
+  }
+  plim();
+  toast("🎁 presente aberto!");
+}
+function plim() {                              // "plim-plim" de sininho (toca mesmo sem a música)
+  if (!actx) return;
+  actx.resume();
+  const t = actx.currentTime + 0.02;
+  [84, 88, 91, 96].forEach((m, i) => bell(m, t + i * 0.08, sfx));
+}
+function drawConfetti(project) {
+  for (let i = confetti.length - 1; i >= 0; i--) {
+    const c = confetti[i];
+    if (c.y > 0) { c.vy -= 0.0022; c.vx *= 0.99; c.vz *= 0.99; c.x += c.vx; c.y += c.vy; c.z += c.vz; }
+    if (c.y <= 0) { c.y = 0; c.life -= 0.004; }   // caiu no chão: fica um tempinho e some
+    if (c.life <= 0) { confetti.splice(i, 1); continue; }
+    const [x, y] = project(c.x, c.y, c.z);
+    ctx.globalAlpha = c.life; ctx.fillStyle = c.col;
+    ctx.fillText(c.ch, x, y);
+  }
+  ctx.globalAlpha = 1;
+}
+function passo1() {
+  if (grow >= 1 || anim.grow) return toast("🎄 a árvore já está aí!");
+  startAnim("grow", 6500);
+  toast("🌱 1 · a árvore está nascendo...");
+}
+function passo2() {
+  if (decor >= 1 || anim.decor) return toast("✨ a árvore já está enfeitada!");
+  if (grow < 1 && !anim.grow) startAnim("grow", 3000);          // pulou o passo 1? nasce rapidinho
+  startAnim("decor", 3500, growRestante() + 300);
+  toast("🎁 2 · enfeites, luzes, presentes e estrela!");
+}
+function passo3() {
+  if (snowOn) return nevar(false);                              // repetir o gesto para a neve
+  nevar(0.5); zoomPara(1.05, 3);
+}
+function passo4() {
+  if (performance.now() - msg.t0 < MSG_IN + MSG_HOLD) return;   // já está na tela
+  felizNatal();
+}
+function passo5() { duende(15); zoomPara(1.15, 2.5); toast("🧝 5 · olha quem chegou!"); }
+function chamarGrinch() {
+  if (decor < 1) return toast("😏 o Grinch só vem quando tiver enfeite pra roubar");
+  if (grinch.state === "away") { grinch.t = 0; toast("💚 xiii... lá vem o Grinch"); }
+}
+
+// show automático: os mesmos passos, sozinhos, no ritmo da música (~36s)
+const SHOW = [[600, passo1], [7400, passo2], [11500, passo3], [12800, abrirPresente], [14000, passo4],
+  [21000, passo5], [24500, chamarGrinch], [30500, abrirPresente]];
+const show = { on: false, t0: 0, idx: 0 };
+function espetaculo() {
+  recomecar(true);
+  show.on = true; show.t0 = performance.now(); show.idx = 0;
+  zoomPara(0.85, 1.2);
+  musica(true);
+  toast("✨ era uma vez, numa noite de Natal...");
+}
+function updateShow(now) {
+  if (!show.on) return;
+  const t = now - show.t0;
+  while (show.idx < SHOW.length && t >= SHOW[show.idx][0]) SHOW[show.idx++][1]();
+  if (t > 36000) { show.on = false; zoomPara(1, 2.5); grinch.t = now + 8000; }
+}
+
+// ---------- gestos ----------
+// Cada dedo "levantado" = ponta mais longe do pulso que a junta do meio.
+function classify(h) {
+  const w = h[0], size = dist(w, h[9]) || 0.1;
+  const [i, m, r, p] = [[8, 6], [12, 10], [16, 14], [20, 18]].map(([tip, pip]) => dist(h[tip], w) > dist(h[pip], w) * 1.1);
+  const thumb = dist(h[4], h[5]) / size > 0.6 && dist(h[4], h[9]) > dist(h[3], h[9]) * 1.1;
+  // polegar encostado no indicador: com os outros 3 esticados = 👌 ok, senão = 🤏 pinça
+  if (dist(h[4], h[8]) / size < 0.3 && dist(h[8], w) / size > 1.1) return m && r && p ? "ok" : "pinca";
+  if (!i && !m && !r && !p) return thumb ? "joinha" : "punho";
+  if (thumb && p && !i && !m && !r) return "hangloose";
+  if (thumb && i && !m && !r && !p) return "L";
+  if (i && p && !m && !r) return "rock";
+  if (i && !m && !r && !p) return "1";
+  if (i && m && !r && !p) return "2";
+  if (i && m && r && !p) return "3";
+  if (i && m && r && p) return thumb ? "aberta" : "4";
+  return null;
+}
+const GESTOS = {
+  "1":       { emoji: "☝️", nome: "1 dedo", acao: "a árvore nasce", hold: 500, fn: passo1 },
+  "2":       { emoji: "✌️", nome: "2 dedos", acao: "enfeites, luzes e estrela", hold: 500, fn: passo2 },
+  "3":       { emoji: "3️⃣", nome: "3 dedos", acao: "neve (de novo = para)", hold: 500, fn: passo3 },
+  "4":       { emoji: "4️⃣", nome: "4 dedos", acao: "Feliz Natal", hold: 500, fn: passo4 },
+  hangloose: { emoji: "🤙", nome: "hang loose", acao: "chega o duendinho", hold: 500, fn: passo5 },
+  punho:     { emoji: "✊", nome: "punho", acao: "recomeçar do zero", hold: 1000, fn: () => recomecar() },
+  L:         { emoji: "🎵", nome: "L", acao: "liga/desliga música", hold: 600, fn: () => musica() },
+  rock:      { emoji: "🤘", nome: "rock", acao: "chama o Grinch", hold: 600, fn: chamarGrinch },
+  joinha:    { emoji: "👍", nome: "joinha", acao: "show automático", hold: 800, fn: espetaculo },
+  ok:        { emoji: "👌", nome: "ok", acao: "abre um presente", hold: 500, fn: abrirPresente },
+  pinca:     { emoji: "🤏", nome: "pinça", acao: "suba/desça = zoom" },
+  aberta:    { emoji: "🖐️", nome: "mão aberta", acao: "gira a árvore · neve forte" },
+};
+
+const gestEl = $("#gest");
+const gesture = { name: null, since: 0, fired: false, cooldown: 0, pend: null, pendSince: 0 };
+function detectGesture(h, now) {
+  const g = classify(h);
+  // só troca de gesto se o novo durar um pouquinho (evita "piscar" entre gestos)
+  if (g !== gesture.name) {
+    if (gesture.pend !== g) { gesture.pend = g; gesture.pendSince = now; }
+    if (now - gesture.pendSince > 120) { gesture.name = g; gesture.since = now; gesture.fired = false; }
+  } else gesture.pend = g;
+
+  const def = GESTOS[gesture.name];
+  let prog = 0;
+  if (def?.fn) {
+    if (gesture.fired) prog = 1;
+    else {
+      prog = clamp((now - gesture.since) / def.hold, 0, 1);
+      if (prog >= 1 && now >= gesture.cooldown) { gesture.fired = true; gesture.cooldown = now + 800; def.fn(); }
+    }
+  }
+  showGesture(def, prog);
+  return gesture.name;
+}
+function showGesture(def, prog) {
+  if (!def) { gestEl.innerHTML = `<span class="dim">✋ faça um gesto…</span>`; return; }
+  gestEl.innerHTML = `<b>${def.emoji} ${def.nome}</b> → ${def.acao}` +
+    (def.fn ? `<div class="bar"><i style="width:${(prog * 100) | 0}%"></i></div>` : "");
+}
+
+window.zoomPara = zoomPara; window.musica = musica; window.duende = duende; window.espetaculo = espetaculo;
+window.recomecar = recomecar; window.passo1 = passo1; window.passo2 = passo2; window.passo3 = passo3;
+window.passo4 = passo4; window.passo5 = passo5; window.chamarGrinch = chamarGrinch; window.abrirPresente = abrirPresente;
+$("#btnShow").onclick = () => espetaculo();
+$("#btnGuia").onclick = () => { const g = $("#guia"); g.style.display = getComputedStyle(g).display === "none" ? "block" : "none"; };
+$("#btnMusic").onclick = () => musica();
+addEventListener("pointerdown", () => actx && actx.resume());
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  const passos = { "1": passo1, "2": passo2, "3": passo3, "4": passo4, "5": passo5 };
+  if (passos[k]) passos[k]();
+  if (k === "r") recomecar();
+  if (k === "g") chamarGrinch();
+  if (k === "p") abrirPresente();
+  if (k === "s") espetaculo();
+  if (k === "m") musica();
+  if (k === "d") duende();
+  if (k === "+" || k === "=") zoomPara(zoomBase * 1.25, 0.6);
+  if (k === "-") zoomPara(zoomBase / 1.25, 0.6);
+  if (k === "0") zoomPara(1, 0.8);
+});
+
+// tela inicial: um clique libera o som (regra do navegador); depois é tudo com a mão
+$("#start").addEventListener("click", () => {
+  audioInit();
+  $("#start").remove();
+  toast("🌙 faça ☝️ (1 dedo) pra árvore nascer");
+});
+
+let drag = null;
+cvs.addEventListener("pointerdown", e => {
+  const g = grinch;
+  if (g.state !== "away" && e.clientX >= g.x && e.clientX <= g.x + GW * CW && e.clientY >= g.top && e.clientY <= g.top + GH * CH) {
+    scareGrinch(); return;
+  }
+  drag = e.clientX; cvs.setPointerCapture(e.pointerId);
+});
+cvs.addEventListener("pointermove", e => { if (drag !== null) { yawVel += (e.clientX - drag) * 0.0012; drag = e.clientX; } });
+cvs.addEventListener("pointerup", () => drag = null);
+cvs.addEventListener("wheel", e => { zoomTween = null; zoomBase = clamp(zoomBase * (e.deltaY > 0 ? 0.92 : 1.08), 0.4, 3); }, { passive: true });
+
+// ---------- mão (MediaPipe) ----------
+let landmarker = null, lastVT = -1, lastHands = [], wasTwo = false;
+const CONN = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+  [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+
+async function initHands() {
+  try {
+    statusEl.textContent = "carregando modelo da mão…";
+    const vision = await FilesetResolver.forVisionTasks(WASM);
+    const opts = d => ({ baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: "VIDEO", numHands: 2 });
+    try { landmarker = await HandLandmarker.createFromOptions(vision, opts("GPU")); }
+    catch { landmarker = await HandLandmarker.createFromOptions(vision, opts("CPU")); }
+    statusEl.textContent = "pedindo acesso à câmera…";
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+    ov.width = video.videoWidth; ov.height = video.videoHeight;
+    statusEl.textContent = "mostre a mão ✋";
+  } catch (e) {
+    console.error(e);
+    $("#cam").style.display = "none";
+    statusEl.textContent = "sem câmera: arraste com o mouse 🖱️";
+  }
+}
+
+function readHands(now) {
+  if (!landmarker || video.readyState < 2) return [];
+  if (video.currentTime === lastVT) return lastHands;
+  lastVT = video.currentTime;
+  const res = landmarker.detectForVideo(video, now);
+  lastHands = res.landmarks ?? [];
+  return lastHands;
+}
+
+// Papéis: com 1 mão, ela faz tudo. Com 2, a que aparece à ESQUERDA da tela gira
+// e a da DIREITA faz os gestos (a imagem é espelhada, então x maior = mais à esquerda).
+function roles(hands) {
+  if (hands.length >= 2) {
+    const [a, b] = [...hands].sort((h1, h2) => h2[9].x - h1[9].x);
+    return { rot: a, gest: b };
+  }
+  return { rot: hands[0] ?? null, gest: hands[0] ?? null };
+}
+
+function drawOverlay(hands, rl) {
+  octx.clearRect(0, 0, ov.width, ov.height);
+  const hot = !!GESTOS[gesture.name];               // gesto reconhecido = esqueleto dourado
+  for (const h of hands.slice(0, 2)) {
+    const P = i => [h[i].x * ov.width, h[i].y * ov.height];
+    octx.strokeStyle = h === rl.gest && hot ? "rgba(255,215,90,.95)"
+                     : hands.length > 1 && h === rl.rot ? "rgba(140,200,255,.9)"   // mão que gira = azul
+                     : "rgba(255,255,255,.9)";
+    octx.lineWidth = 3; octx.lineCap = "round";
+    for (const [a, b] of CONN) { octx.beginPath(); octx.moveTo(...P(a)); octx.lineTo(...P(b)); octx.stroke(); }
+    octx.fillStyle = "#fff";
+    for (let i = 0; i < 21; i++) { octx.beginPath(); octx.arc(...P(i), 5, 0, TAU); octx.fill(); }
+  }
+}
+
+function control(hands, now) {
+  const rl = roles(hands), two = hands.length >= 2;
+  if (two !== wasTwo) { prevHX = null; prevPY = null; wasTwo = two; }   // trocou de 1↔2 mãos: sem "pulo"
+  const g = rl.gest ? detectGesture(rl.gest, now) : null;
+  drawOverlay(hands, rl);
+  const hand = rl.rot;
+  if (hand) {
+    const palm = hand[9], wrist = hand[0], size = dist(wrist, palm) || 0.1;
+    const pinching = two ? classify(hand) === "pinca" : g === "pinca";
+    if (pinching) {
+      // 🤏 pinça fechada: subir aproxima, descer afasta (e a árvore não gira)
+      if (prevPY !== null) { zoomTween = null; zoomBase = clamp(zoomBase * (1 + (prevPY - palm.y) * 2.5), 0.4, 3); }
+      prevPY = palm.y; prevHX = null;
+      yawVel *= 0.9;
+    } else {
+      prevPY = null;
+      const hx = 1 - palm.x;                                 // espelhado
+      if (prevHX !== null) yawVel += (hx - prevHX) * 4;      // "empurra" a árvore
+      prevHX = hx;
+      yawVel *= 0.94;
+      pitchT = clamp((palm.y - 0.5) * 1.1, -0.35, 0.65);
+    }
+    zoomT = zoomBase;
+    const open = [8, 12, 16, 20].reduce((s, i) => s + dist(hand[i], wrist), 0) / 4 / size;
+    snow = snowOn ? clamp((open - 1.1) / 0.8, snowBase * 0.6, 1) : 0;
+    statusEl.textContent = two ? "🙌 esquerda gira · direita faz gestos" : "✋ mão detectada";
+  } else {
+    prevHX = null; prevPY = null;
+    yawVel += (0.006 - yawVel) * (drag !== null ? 0 : 0.02);
+    pitchT = 0.12; zoomT = zoomBase; snow = snowOn ? snowBase : 0;
+    if (gesture.name !== undefined) { gesture.name = undefined; gesture.pend = undefined; gestEl.innerHTML = `<span class="dim">✋ mostre a mão pra câmera</span>`; }
+    if (landmarker && video.readyState >= 2) statusEl.textContent = "mostre a mão ✋";
+  }
+  yaw += yawVel;
+  pitch += (pitchT - pitch) * 0.08;
+  zoom += (zoomT - zoom) * 0.08;
+}
+
+// ---------- render ----------
+function frame(now) {
+  updateShow(now);
+  updateAnims(now);
+  updateZoom(now);
+  control(readHands(now), now);
+  // neve acumula enquanto neva e derrete devagar quando para
+  snowCover = snowOn ? Math.min(1, snowCover + snow * 0.0008) : Math.max(0, snowCover - 0.00015);
+
+  ctx.fillStyle = "#05070c";
+  ctx.fillRect(0, 0, W, H);
+
+  // céu estrelado
+  for (const s of sky) {
+    const a = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(now * 0.001 * s.sp + s.ph));
+    ctx.fillStyle = `rgba(200,215,255,${a})`;
+    ctx.fillText(s.ch, s.c * CW, s.r * CH);
+  }
+
+  // projeção com z-buffer por célula
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const scale = Math.min(W, H * 0.95) * 0.34 * zoom, D = 6, ox = W / 2, oy = H * 0.56;
+  zbuf.fill(1e9); cellP.fill(-1);
+  const project = (x, y, z) => {
+    y -= 1.2;
+    const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+    const y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+    const k = D / (D + z2);
+    return [ox + x1 * scale * k, oy - y1 * scale * k, z2];
+  };
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (p.hidden) continue;
+    if (p.rv !== undefined) {                  // no show, cada parte só aparece na sua hora
+      const prog = p.type === 0 || p.type === 3 ? grow : decor;
+      if (p.rv > prog) continue;
+    }
+    let py = p.y;
+    if (p.top && giftState[p.gi].t0) {          // presente aberto: a tampa sobe e some
+      const k = (now - giftState[p.gi].t0) / 900;
+      if (k > 1) continue;
+      py += (1 - Math.pow(1 - k, 3)) * 0.9;
+    }
+    const [sx, syy, z] = project(p.x, py, p.z);
+    const c = (sx / CW) | 0, r = (syy / CH) | 0;
+    if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+    const idx = r * cols + c;
+    if (z >= zbuf[idx]) continue;
+    zbuf[idx] = z; cellP[idx] = i;
+    let b = 1;
+    if (p.nx !== undefined) {
+      const nx1 = p.nx * cy - p.nz * sy, nz1 = p.nx * sy + p.nz * cy;
+      const ny1 = p.ny * cp - nz1 * sp, nz2 = p.ny * sp + nz1 * cp;
+      const d = Math.max(0, nx1 * L[0] + ny1 * L[1] + nz2 * L[2]);
+      b = (0.15 + 0.85 * d) * (1 - 0.18 * (z + 1));
+      if (p.type === 0) b *= 0.45 + 0.55 * p.ao;
+    }
+    cellB[idx] = clamp(b, 0, 1);
+  }
+
+  const glow = [];
+  for (let idx = 0; idx < cellP.length; idx++) {
+    const i = cellP[idx];
+    if (i < 0) continue;
+    const p = pts[i], b = cellB[idx];
+    const x = (idx % cols) * CW, y = ((idx / cols) | 0) * CH;
+    let ch, col;
+    switch (p.type) {
+      case 0:
+        if (grow < 1 && grow - p.rv < 0.03) { glow.push([x, y, "*", "#ffe9a8"]); continue; }   // folha nascendo brilha
+        if (snowCover * 0.6 > p.sv) { ch = b > 0.5 ? "*" : ":"; col = SNOWC[Math.min(15, (b * 16) | 0)]; break; }  // neve no galho
+        ch = RAMP[1 + Math.min(8, (b * 9) | 0)]; col = GREEN[Math.min(15, (b * 16) | 0)]; break;
+      case 1:
+        if (decor < 1 && decor - p.rv < 0.06) { glow.push([x, y, "*", "#ffffff"]); continue; }  // "plim!"
+        glow.push([x, y, b > 0.5 ? "@" : "o", p.col]); continue;
+      case 2: {
+        const tw = 0.5 + 0.5 * Math.sin(now * 0.002 * p.sp + p.ph);
+        if (tw > 0.45) { glow.push([x, y, "*", `rgba(255,225,140,${0.5 + 0.5 * tw})`]); continue; }
+        ch = "."; col = GREEN[8]; break;
+      }
+      case 3: ch = "#"; col = BROWN[Math.min(15, (b * 16) | 0)]; break;
+      case 4:
+        if (snowCover > p.sv) { ch = p.sch; col = `rgba(225,235,255,${0.35 + 0.6 * p.b})`; break; }   // chão nevado
+        ch = p.ch; col = `rgba(230,195,110,${p.b})`; break;
+      case 5:
+        if (p.top && snowCover > p.sv) { ch = "*"; col = "#eef4ff"; break; }                         // neve na tampa
+        ch = b > 0.55 ? "#" : "="; col = p.col; ctx.globalAlpha = 0.35 + 0.65 * b; break;
+    }
+    ctx.fillStyle = col;
+    ctx.fillText(ch, x, y);
+    ctx.globalAlpha = 1;
+  }
+
+  // brilho: enfeites, luzes e estrela
+  ctx.shadowBlur = CH * 0.9;
+  for (const [x, y, ch, col] of glow) { ctx.shadowColor = col; ctx.fillStyle = col; ctx.fillText(ch, x, y); }
+  const [stx, sty] = project(0, TOP + 0.12, 0);
+  starPos = [stx, sty];
+  if (decor >= 1) {
+    const STAR = [" \\|/ ", "--*--", " /|\\ "];
+    const pulse = 0.75 + 0.25 * Math.sin(now * 0.004);
+    ctx.shadowColor = ctx.fillStyle = `rgba(255,215,90,${pulse})`;
+    const sc = Math.round(stx / CW) - 2, sr = Math.round(sty / CH) - 1;
+    STAR.forEach((line, r) => [...line].forEach((ch, c) => { if (ch !== " ") ctx.fillText(ch, (sc + c) * CW, (sr + r) * CH); }));
+    const e = (now - starPopT) / 1000;           // explosão de luz quando a estrela acende
+    if (e < 1) {
+      ctx.fillStyle = ctx.shadowColor = `rgba(255,235,160,${1 - e})`;
+      for (let k = 0; k < 14; k++) {
+        const a = k / 14 * TAU, d = (1 - Math.pow(1 - e, 3)) * CW * 10;
+        ctx.fillText("*", stx + Math.cos(a) * d, sty + Math.sin(a) * d * 0.7);
+      }
+    }
+  }
+  // espiral mágica subindo enquanto a árvore nasce
+  if (grow > 0 && grow < 1) {
+    const tf = 1 - grow, yy = yAt(tf), rr = MAXR * (0.1 + 0.9 * tf) * 1.2 + 0.08;
+    ctx.shadowColor = "#ffd36b";
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 9; j++) {
+      const a = now * 0.006 + k * TAU / 3 - j * 0.13;
+      const [x, y] = project(Math.cos(a) * rr, yy + j * 0.012, Math.sin(a) * rr);
+      ctx.fillStyle = `rgba(255,220,130,${1 - j / 9})`;
+      ctx.fillText(j === 0 ? "*" : ".", x, y);
+    }
+  }
+  ctx.shadowBlur = 0;
+
+  // Grinch: anda no chão, na frente da árvore
+  const groundY = project(0, 0, 0)[1];
+  updateGrinch(now, ox, MAXR * scale * 0.95);
+  drawConfetti(project);
+  drawGrinch(now, groundY);
+  drawElf(now, ox, MAXR * scale * 0.95, groundY);
+
+  drawMsg(now);
+
+  // neve (mais forte enquanto o Feliz Natal está na tela, se a neve estiver ligada)
+  const spawn = snow * cols * 0.04 * (snowOn && now < snowBoostUntil ? 2 : 1);
+  for (let n = 0; n < spawn; n++) flakes.push({ x: R() * W, y: -CH, vy: 0.6 + R() * 1.6, ph: R() * TAU, ch: R() < 0.8 ? "." : "*" });
+  for (let i = flakes.length - 1; i >= 0; i--) {
+    const f = flakes[i];
+    f.y += f.vy; f.x += Math.sin(now * 0.001 + f.ph) * 0.4 + yawVel * 20;
+    if (f.y > H) { flakes.splice(i, 1); continue; }
+    ctx.fillStyle = "rgba(235,240,255,.75)";
+    ctx.fillText(f.ch, Math.round(f.x / CW) * CW, Math.round(f.y / CH) * CH);
+  }
+
+  requestAnimationFrame(frame);
+}
+
+requestAnimationFrame(frame);
+initHands();
+</script>
+</body>
+</html>
